@@ -3301,6 +3301,22 @@ div[data-baseweb="popover"] li:hover,div[data-baseweb="menu"] li:hover{backgroun
 [data-testid="stMetricValue"],[data-testid="stMetricLabel"],[data-testid="stMetricLabel"] p{color:#10304f !important}
 [data-testid="stAlert"] *{color:#10304f !important}
 [data-testid="stFileUploaderDropzone"] *{color:#10304f !important}
+/* ---- second pass: no black / dark surfaces anywhere ---- */
+html,body{color-scheme:light only !important;background:#dbe8f4 !important}
+[data-baseweb="input"],[data-baseweb="base-input"],[data-baseweb="textarea"]{background:#fff !important;border:1px solid #8db2d6 !important;box-shadow:none !important;border-radius:4px !important}
+[data-baseweb="input"] *,[data-baseweb="base-input"] *{background-color:#fff !important}
+[data-baseweb="select"],[data-baseweb="select"] *,[data-testid="stSelectbox"] *{background-color:#fff !important;color:#10304f !important;-webkit-text-fill-color:#10304f !important;border-color:#8db2d6 !important;box-shadow:none !important}
+[data-baseweb="select"] svg,[data-baseweb="select"] svg *,[data-testid="stNumberInput"] svg,[data-testid="stNumberInput"] svg *{fill:#10304f !important;color:#10304f !important;stroke:none !important}
+[data-baseweb="select"]>div{border:1px solid #8db2d6 !important;border-radius:4px !important}
+[data-baseweb="popover"],[data-baseweb="popover"] *,[data-baseweb="menu"],[data-baseweb="menu"] *{background-color:#fff !important;color:#10304f !important}
+[data-baseweb="popover"] li:hover,[data-baseweb="popover"] li[aria-selected="true"]{background-color:#d3e3f3 !important}
+[data-testid="stNumberInput"] button{background:linear-gradient(#fff,#d6e4f3) !important;border:1px solid #8db2d6 !important}
+.stButton>button,.stButton>button *,.stDownloadButton>button,.stDownloadButton>button *{color:#fff !important;-webkit-text-fill-color:#fff !important}
+[data-testid="stCheckbox"] label>span:first-child,[data-testid="stCheckbox"] label>div:first-child:not(:last-child){background-color:#fff !important;border:2px solid #0b6cb0 !important;border-radius:3px}
+[data-testid="stCheckbox"] label:has(input:checked)>span:first-child,[data-testid="stCheckbox"] label:has(input:checked)>div:first-child:not(:last-child){background-color:#0b6cb0 !important}
+[data-testid="stDataFrame"],[data-testid="stDataEditor"],[data-testid="stDataFrame"] iframe{background:#fff !important;color-scheme:light !important}
+[data-testid="stExpander"],[data-testid="stExpanderDetails"]{background:#d3e3f3 !important}
+[data-baseweb="tab-panel"]{background:#d3e3f3 !important}
 </style>""", unsafe_allow_html=True)
 
 
@@ -3360,7 +3376,7 @@ _TAB_JS = """<script>
  }
  function side(){
   var sb=d.querySelector('[data-testid="stSidebar"]'); if(!sb) return;
-  sb.querySelectorAll('input[type="radio"],input[type="checkbox"]').forEach(function(i){
+  d.body.querySelectorAll('input[type="radio"],input[type="checkbox"]').forEach(function(i){
     var l=i.closest('label'); if(!l) return;
     l.classList.add('popt'); l.classList.toggle('psel', !!i.checked);
     if(i.type==='radio'){

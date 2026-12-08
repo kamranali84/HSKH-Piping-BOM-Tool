@@ -8,8 +8,7 @@ Setup:  pip install -r requirements.txt
 Workflow (tab order)
   1. Pipe members: type each member A, B, C ... (size, length, riser or pipe) and the fitting at its END
      (bend, lateral, expander). DEPAC branch lines, vessels and silos are set in the sidebar.
-  2. Dashboard: totals, fittings, connections, expansion joints
-  3. Output: BOM in the catalogue layout (Item Drawing, Item Number, Quantity, Description), PDF and Excel,
+  2. Output: BOM in the catalogue layout (Item Drawing, Item Number, Quantity, Description), PDF and Excel,
      or written into YOUR uploaded Excel BOM format
 """
 import argparse, json, math, os, re, sys
@@ -580,527 +579,10 @@ def generate_bom(p: Project):
 
 
 # --------------------------------------------------------------------------
-# 4b. OUTPUTS : Excel (formulas) / PDF / Dashboard (HTML) / CSV
+# 4b. OUTPUTS : Excel (formulas) / PDF / CSV
 # --------------------------------------------------------------------------
 import datetime
 from dataclasses import replace
-
-DASH_TEMPLATE = r"""<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Piping BOM dashboard</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
-<style>
-:root{
-  box-sizing:border-box;
-  padding-top:env(safe-area-inset-top,0px);
-  padding-bottom:env(safe-area-inset-bottom,0px);
-  color-scheme:light;
-  --paper:#d4dee5; --bg:linear-gradient(160deg,#e6edf1 0%,#cbd8e0 50%,#aebfcc 100%); --panel:#fbfcfc; --ink:#14283a; --muted:#5a6b78; --rule:#b9c6ce;
-  --bev:#1f7a8c; --nuv:#c58a12; --steel:#66727c; --kgv:#8a4670;
-  --accent:#14283a; --hl:#ffe9a8; --pipe:#14283a; --pt:#fff;
-  --sans:"Barlow","Segoe UI",Roboto,Arial,sans-serif;
-  --cond:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
-}
-@media (prefers-color-scheme:dark){
-  :root:not([data-theme="light"]){
-    color-scheme:dark;
-    --paper:#0f1a23; --bg:linear-gradient(160deg,#1c2d3b 0%,#13222d 55%,#0b151d 100%); --panel:#16232e; --ink:#e4ecf1; --muted:#93a4b0; --rule:#2d4152;
-    --bev:#4cb6c8; --nuv:#e3ac3d; --steel:#9aa6b0; --kgv:#c783aa;
-    --accent:#e4ecf1; --hl:#4a3d12; --pipe:#e4ecf1; --pt:#0f1a23;
-  }
-}
-:root[data-theme="dark"]{
-  color-scheme:dark;
-  --paper:#0f1a23; --bg:linear-gradient(160deg,#1c2d3b 0%,#13222d 55%,#0b151d 100%); --panel:#16232e; --ink:#e4ecf1; --muted:#93a4b0; --rule:#2d4152;
-  --bev:#4cb6c8; --nuv:#e3ac3d; --steel:#9aa6b0; --kgv:#c783aa;
-  --accent:#e4ecf1; --hl:#4a3d12; --pipe:#e4ecf1; --pt:#0f1a23;
-}
-html{scroll-padding-top:env(safe-area-inset-top,0px);height:100%}
-*,*::before,*::after{box-sizing:inherit}
-body{margin:0;background-color:var(--paper);background-image:var(--bg);background-attachment:fixed;color:var(--ink);font:400 15px/1.45 var(--sans);min-height:100%}
-.wrap{max-width:1180px;margin:0 auto;padding:20px 18px 40px}
-h1,h2{font-family:var(--cond);font-weight:600;margin:0;letter-spacing:.2px}
-h1{font-size:34px;line-height:1.05}
-h2{font-size:21px}
-.num{font-variant-numeric:tabular-nums}
-
-/* title block */
-.tb{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;border:1.5px solid var(--ink);background:var(--panel)}
-.tb>div{padding:10px 14px;border-left:1px solid var(--ink);min-width:0}
-.tb>div:first-child{border-left:0}
-.tb small{display:block;color:var(--muted);font-size:12px}
-.tb b{font-weight:600}
-.ctrl{display:flex;gap:18px;flex-wrap:wrap;align-items:center;margin:14px 0 18px}
-.seg{display:inline-flex;border:1.5px solid var(--ink);border-radius:4px;overflow:hidden}
-.seg button{font:500 14px var(--sans);padding:7px 16px;border:0;background:transparent;color:var(--ink);cursor:pointer}
-.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
-.chk{display:flex;gap:8px;align-items:center;cursor:pointer}
-.chk input{width:17px;height:17px;accent-color:var(--bev)}
-button:focus-visible,input:focus-visible,.node:focus-visible{outline:3px solid var(--bev);outline-offset:2px}
-
-/* kpis */
-.kpis{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--rule);background:var(--panel);margin-bottom:18px}
-.kpis>div{padding:12px 16px;border-left:1px solid var(--rule)}
-.kpis>div:first-child{border-left:0}
-.kpis .v{font:600 34px/1.1 var(--cond)}
-.kpis .l{color:var(--muted);font-size:13px}
-
-section{background:var(--panel);border:1px solid var(--rule);margin-bottom:18px}
-section>header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:12px 16px;border-bottom:1px solid var(--rule);flex-wrap:wrap}
-section>header span{color:var(--muted);font-size:13px}
-.pad{padding:12px 16px}
-.scroll{overflow-x:auto}
-#route{min-width:760px;width:100%;height:auto;display:block}
-.node{cursor:pointer}
-.node:hover .halo,.node.sel .halo{opacity:1}
-.halo{fill:var(--hl);opacity:0;transition:opacity .15s}
-.lbl{font:500 12px var(--sans);fill:var(--ink)}
-.lbl2{font:400 11px var(--sans);fill:var(--muted)}
-
-.cols{display:grid;grid-template-columns:1.15fr 1fr;gap:18px}
-table{border-collapse:collapse;width:100%;font-size:14px}
-th{font-weight:600;text-align:left;color:var(--muted);font-size:12.5px;border-bottom:1.5px solid var(--ink);padding:6px 8px}
-td{padding:6px 8px;border-bottom:1px solid var(--rule);vertical-align:middle}
-th.r,td.r{text-align:right}
-tr.hl td{background:var(--hl)}
-.qbar{display:flex;align-items:center;gap:8px}
-.qbar i{display:block;height:8px;background:var(--ink);opacity:.8;min-width:2px}
-.joints{display:grid;gap:8px;padding:12px 16px}
-.jr{display:grid;grid-template-columns:150px 1fr 34px;gap:10px;align-items:center;font-size:13.5px}
-.jr .bar{height:14px;border-radius:2px}
-.jr .s{color:var(--muted);font-size:12px}
-.legend{display:flex;gap:14px;flex-wrap:wrap;padding:0 16px 12px;font-size:13px;color:var(--muted)}
-.legend span::before{content:"";display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;background:var(--c)}
-.linkbtn{font:500 13px var(--sans);background:none;border:1px solid var(--ink);color:var(--ink);padding:3px 10px;border-radius:3px;cursor:pointer}
-.pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12.5px;color:var(--pt);margin-right:3px}
-.foot{color:var(--ink);font-size:13px;margin-top:6px}
-
-.set{display:flex;gap:14px;flex-wrap:wrap;align-items:end;padding:12px 16px;border-bottom:1px solid var(--rule)}
-.set label{display:grid;gap:3px;font-size:12.5px;color:var(--muted)}
-input[type=number],input[type=text],select{font:400 14px var(--sans);padding:5px 7px;border:1px solid var(--rule);border-radius:3px;background:var(--panel);color:var(--ink);max-width:100%}
-#rows input[type=number]{width:78px}
-#rows input[data-f=note]{min-width:170px}
-.warn{background:var(--hl);border:1px solid var(--nuv);padding:8px 14px;margin-bottom:18px;font-size:13.5px}
-@media (max-width:860px){
-  .tb{grid-template-columns:1fr 1fr}
-  .tb>div:nth-child(3){border-left:0;border-top:1px solid var(--ink)}
-  .tb>div:nth-child(4){border-top:1px solid var(--ink)}
-  .tb>div:nth-child(2){border-left:1px solid var(--ink)}
-  .kpis{grid-template-columns:1fr 1fr}
-  .kpis>div:nth-child(3){border-left:0}
-  .kpis>div:nth-child(n+3){border-top:1px solid var(--rule)}
-  .cols{grid-template-columns:1fr}
-  .jr{grid-template-columns:110px 1fr 30px}
-}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
-</style>
-</head>
-<body>
-<div class="wrap">
-  <div class="tb">
-    <div><h1>Piping BOM</h1><small>Pipe routing from vessels to conveying line</small></div>
-    <div><small>Route</small><b id="pn"></b></div>
-    <div><small>Pipe MOC</small><b id="mocTxt"></b></div>
-    <div><small>Date</small><b id="dt"></b></div>
-  </div>
-
-  <div class="ctrl">
-    <div class="seg" role="group" aria-label="Pipe material">
-      <button id="bCI" aria-pressed="true">CI pipe</button>
-      <button id="bIS" aria-pressed="false">Steel pipe</button>
-    </div>
-    <label class="chk"><input type="checkbox" id="wear" checked> Wear piece (Durite)</label>
-  </div>
-
-  <section>
-    <header><h2>Routing input</h2><span>Edit the route or load a CSV, and everything below updates</span></header>
-    <div class="set">
-      <label>Project name<input type="text" id="sName"></label>
-      <label>CI pipe length (m)<input type="number" id="sCI" min="0" step="any"></label>
-      <label>IS pipe length (m)<input type="number" id="sIS" min="0" step="any"></label>
-      <label>Expansion joint spacing, IS (m, 0 = off)<input type="number" id="sEJ" min="0" step="any"></label>
-      <input type="file" id="csvIn" accept=".csv,text/csv" hidden>
-      <button class="linkbtn" id="bLoad">Load CSV</button>
-      <button class="linkbtn" id="bAdd">Add element</button>
-      <button class="linkbtn" id="bReset">Reset route</button>
-      <button class="linkbtn" id="bDl">Download BOM (CSV)</button>
-    </div>
-    <div class="scroll"><table><thead><tr><th>#</th><th>Kind</th><th>Size NB</th><th>Size to</th><th>Length (m)</th><th>Orient</th><th>Vessels</th><th>Note</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
-  </section>
-
-  <div class="warn" id="warn" hidden></div>
-  <div class="kpis" id="kpis"></div>
-
-  <section>
-    <header><h2>Route</h2><span>Select a fitting to see its joints below</span></header>
-    <div class="pad scroll"><svg id="route" viewBox="0 0 900 300" role="img" aria-label="Pipe route schematic"></svg></div>
-  </section>
-
-  <div class="cols">
-    <section>
-      <header><h2>Fittings</h2><span id="fSub"></span></header>
-      <div class="scroll"><table id="fit"></table></div>
-    </section>
-    <section>
-      <header><h2>Joints by type</h2><span id="jSub"></span></header>
-      <div class="joints" id="joints"></div>
-      <div class="legend">
-        <span style="--c:var(--bev)">Bev</span><span style="--c:var(--nuv)">Nuv</span>
-        <span style="--c:var(--steel)">Steel</span><span style="--c:var(--kgv)">KGV</span>
-      </div>
-    </section>
-  </div>
-
-  <section>
-    <header><h2>Joint detail</h2><span id="dSub"></span><button class="linkbtn" id="clr" hidden>Show all</button></header>
-    <div class="scroll"><table id="det"></table></div>
-  </section>
-  <p class="foot" id="ft"></p>
-</div>
-
-<script>
-const D = /*DATA*/null;
-const st = {moc:"CI", wear:true, sel:null};
-const $ = id => document.getElementById(id);
-const COL = {Bev:"var(--bev)", Nuv:"var(--nuv)", Steel:"var(--steel)", KGV:"var(--kgv)"};
-const NAME = {TEE:"TEE", PIPE:"Pipe", DIRCHANGE:"Direction change", EXPANDER:"Expander", LATERAL:"Lateral", VALVE:"Valve"};
-const fmt = n => (Math.round(n*100)/100).toString();
-
-
-const KINDS = ["TEE","PIPE","DIRCHANGE","EXPANDER","LATERAL","VALVE"];
-const KW = [["EXPANDER","EXPANDER"],["REDUCER","EXPANDER"],["LATERAL","LATERAL"],["TEE","TEE"],["ELBOW","DIRCHANGE"],
-            ["BEND","DIRCHANGE"],["DIRECTION","DIRCHANGE"],["KGV","VALVE"],["VALVE","VALVE"],["PIPE","PIPE"]];
-const esc = s => String(s==null?"":s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const SAMPLE = JSON.parse(JSON.stringify(D.route));
-
-/* BOM rules - same as pbom.py */
-function bom(route, moc, wear){
-  const E = moc==="CI" ? "Nuv" : "Steel";
-  const fit = new Map(), detail = [], warn = [];
-  const sz = v => v ? String(+v) : "-";
-  const addFit = (item, ori, size, qty=1, len=0) => {
-    const k = item+"|"+ori+"|"+size; const f = fit.get(k) || {item, ori, size, qty:0, length:0};
-    f.qty += qty; f.length += len; fit.set(k, f); };
-  const addC = (seq, el, size, loc, joint) => detail.push({seq, el, size, loc, joint});
-  const R = {
-    TEE: moc==="CI" ? [["TEE inlet: conveying pipe in","Nuv-Steel"],["TEE outlet: conveying pipe out","Steel-Nuv"]]
-                    : [["TEE inlet: conveying pipe in","Steel-Bev"],["TEE outlet: conveying pipe out","Bev-Steel"]],
-    DIRCHANGE: wear ? [["Pipe -> elbow 1",E+"-Bev"],["Elbow 1 -> elbow 2","Bev-Bev"],
-                       ["Elbow 2 -> wear piece (after the 90 deg bend)","Bev-Bev"],["Wear piece -> pipe","Bev-"+E]]
-                    : [["Pipe -> elbow 1",E+"-Bev"],["Elbow 1 -> elbow 2","Bev-Bev"],["Elbow 2 -> pipe","Bev-"+E]],
-    EXPANDER: [["Pipe -> expander",E+"-Bev"],["Expander -> pipe","Bev-"+E]],
-    LATERAL: [["Pipe -> lateral inlet",E+"-Bev"],["Lateral outlet A -> pipe","Bev-"+E],["Lateral outlet B -> KGV","Bev-KGV-Bev"]]
-             .concat(wear ? [["Pipe -> wear piece (branch)",E+"-Bev"],["Wear piece -> KGV","Bev-KGV-Bev"]] : []),
-    VALVE: [["Pipe -> valve",E+"-Bev"],["Valve -> pipe","Bev-"+E]]
-  };
-  const std = moc==="CI" ? D.std.CI : D.std.IS;
-  if(!route.length) warn.push("No routing elements.");
-  else if(route[0].kind!=="TEE") warn.push("Route should start with a TEE below the vessel(s).");
-  let prev = null;
-  route.forEach((e,i)=>{
-    const n = i+1, s = sz(e.size);
-    if(e.kind==="TEE"){
-      addFit(moc==="CI" ? "TEE (YA type)" : "TEE", "", s);
-      for(let v=0; v<Math.max(1,e.vessels||1); v++) addC(n,"TEE",s,"Vessel outlet "+(v+1)+" -> TEE","Bev-Bev");
-      R.TEE.forEach(([l,j])=>addC(n,"TEE",s,l,j));
-    } else if(e.kind==="PIPE"){
-      const q = std>0 ? Math.ceil(e.length/std - 1e-9) : 0;
-      addFit("Pipe", e.ori==="V"?"V":"H", s, q, e.length);
-      if(prev==="PIPE") addC(n,"PIPE",s,"Pipe -> pipe",E+"-"+E);
-      if(moc==="IS" && D.ej>0){
-        const k = Math.floor(e.length/D.ej);
-        if(k){ addFit("Expansion joint","",s,k);
-          for(let x=0;x<k;x++) addC(n,"EXPANSION JOINT",s,"Pipe -> expansion joint -> pipe",E+"-Bev / Bev-"+E); }
-      }
-      if(!e.size) warn.push("Element "+n+": pipe size missing.");
-    } else if(e.kind==="DIRCHANGE"){
-      addFit("Elbow 45 deg","",s,2); if(wear) addFit("Wear piece (Durite)","",s,1);
-      R.DIRCHANGE.forEach(([l,j])=>addC(n,"DIRECTION CHANGE",s,l,j));
-    } else if(e.kind==="EXPANDER"){
-      addFit("Expander","",sz(e.size)+" x "+sz(e.size_to));
-      if(e.size_to && e.size && e.size_to<=e.size) warn.push("Element "+n+": expander outlet size not larger than inlet.");
-      R.EXPANDER.forEach(([l,j])=>addC(n,"EXPANDER",s,l,j));
-    } else if(e.kind==="LATERAL"){
-      addFit("Lateral","",sz(e.size)+" x "+sz(e.size_to));
-      addFit("KGV (knife gate valve)","",sz(e.size_to||e.size));
-      if(wear) addFit("Wear piece (Durite)","",sz(e.size_to||e.size));
-      R.LATERAL.forEach(([l,j])=>addC(n,"LATERAL",s,l,j));
-    } else if(e.kind==="VALVE"){
-      addFit("Valve","",s); R.VALVE.forEach(([l,j])=>addC(n,"VALVE",s,l,j));
-    }
-    prev = e.kind;
-  });
-  const fittings = [...fit.values()].map(f=>({...f, length: Math.round(f.length*100)/100}));
-  const cm = new Map();
-  detail.forEach(d=>{ const k=d.joint+"|"+d.size; const c=cm.get(k)||{joint:d.joint,size:d.size,qty:0}; c.qty++; cm.set(k,c); });
-  return {fittings, conn:[...cm.values()], detail, warn};
-}
-function cur(){ return bom(D.route, st.moc, st.wear); }
-
-
-function kpis(){
-  const s = cur();
-  const run = D.route.filter(e=>e.kind==="PIPE").reduce((a,e)=>a+e.length,0);
-  const pipes = s.fittings.filter(f=>f.item==="Pipe").reduce((a,f)=>a+f.qty,0);
-  const fits = s.fittings.filter(f=>f.item!=="Pipe").reduce((a,f)=>a+f.qty,0);
-  const joints = s.conn.reduce((a,c)=>a+c.qty,0);
-  const items = [[fmt(run)+" m","Pipe run"],[pipes,"Pipe lengths ("+D.std[st.moc]+" m each)"],[fits,"Fittings, excluding pipe"],[joints,"Joints"]];
-  $("kpis").innerHTML = items.map(([v,l])=>`<div><div class="v num">${v}</div><div class="l">${l}</div></div>`).join("");
-}
-
-function route(){
-  const svg = $("route"); let x=70, y=235, h="E", out="", pts=[], nodes=[];
-  const els = D.route; const GAP = 38;
-  const sumH = els.filter(e=>e.kind==="PIPE"&&e.ori!=="V").reduce((a,e)=>a+e.length,0);
-  const sumV = els.filter(e=>e.kind==="PIPE"&&e.ori==="V").reduce((a,e)=>a+e.length,0);
-  const PX = Math.max(2, Math.min(20, 520/Math.max(sumH,1), 110/Math.max(sumV,1)));
-  const adv = (d)=>{ if(h==="E") x+=d; else if(h==="N") y-=d; };
-  const sw = s => s>=350 ? 7 : 5;
-  // vessels above the TEE
-  const first = els[0];
-  const segs = []; // {x1,y1,x2,y2,w}
-  els.forEach((e,i)=>{
-    const nx = els[i+1];
-    if(e.kind==="TEE"){
-      nodes.push({e,x,y}); adv(GAP);
-    } else if(e.kind==="PIPE"){
-      h = e.ori==="V" ? "N" : "E";
-      const x1=x,y1=y; adv(e.length*PX);
-      segs.push({x1,y1,x2:x,y2:y,w:sw(e.size),e});
-    } else if(e.kind==="DIRCHANGE"){
-      nodes.push({e,x,y});
-      if(nx && nx.kind==="PIPE") h = nx.ori==="V" ? "N" : "E";
-      adv(GAP*.6);
-    } else if(e.kind==="EXPANDER"){
-      const x1=x; nodes.push({e,x:x+GAP/2,y}); adv(GAP);
-    } else if(e.kind==="LATERAL"){
-      nodes.push({e,x,y}); 
-    } else { nodes.push({e,x,y}); adv(GAP); }
-  });
-  // pipe path: draw trunk through all points in order
-  let trunk = `M${nodes[0].x} ${nodes[0].y}`;
-  let path = [];
-  let px=nodes[0].x, py=nodes[0].y; path.push([px,py]);
-  // rebuild path by replaying movement
-  x=70;y=235;h="E";
-  els.forEach((e,i)=>{
-    const nx=els[i+1];
-    if(e.kind==="PIPE"){ h=e.ori==="V"?"N":"E"; adv(e.length*PX); path.push([x,y]); }
-    else if(e.kind==="DIRCHANGE"){ if(nx&&nx.kind==="PIPE") h=nx.ori==="V"?"N":"E"; adv(GAP*.6); path.push([x,y]); }
-    else if(e.kind==="TEE"||e.kind==="EXPANDER"||e.kind==="VALVE"){ adv(GAP); path.push([x,y]); }
-  });
-  // trunk drawn per segment with width by size
-  let cx=70, cy=235, w=5; x=70;y=235;h="E";
-  const lines=[];
-  els.forEach((e,i)=>{
-    const nx=els[i+1]; const x1=x,y1=y;
-    if(e.kind==="PIPE"){ h=e.ori==="V"?"N":"E"; adv(e.length*PX); w=sw(e.size); }
-    else if(e.kind==="DIRCHANGE"){ if(nx&&nx.kind==="PIPE") h=nx.ori==="V"?"N":"E"; adv(GAP*.6); }
-    else if(e.kind==="TEE"||e.kind==="EXPANDER"||e.kind==="VALVE"){ adv(GAP); if(e.kind==="EXPANDER") w=sw(e.size_to); }
-    else if(e.kind==="LATERAL"){ return; }
-    lines.push(`<line x1="${x1}" y1="${y1}" x2="${x}" y2="${y}" stroke="var(--pipe)" stroke-width="${w}" stroke-linecap="butt"/>`);
-  });
-  out += lines.join("");
-  // vessels over TEE
-  const t = nodes[0]; const nv = first.vessels||1;
-  for(let k=0;k<nv;k++){
-    const vx = t.x - 24 + k*48 - (nv>1?0:-24);
-    out += `<rect x="${vx-18}" y="${t.y-95}" width="36" height="50" rx="3" fill="none" stroke="var(--muted)" stroke-width="1.5"/>`
-        +  `<line x1="${vx}" y1="${t.y-45}" x2="${vx}" y2="${t.y}" stroke="var(--pipe)" stroke-width="3"/>`;
-  }
-  out += `<text class="lbl2" x="${t.x-40}" y="${t.y-102}">${nv} vessel${nv>1?"s":""}</text>`;
-  // nodes
-  nodes.forEach(n=>{
-    const e=n.e, sel = st.sel===e.seq;
-    let sym="";
-    if(e.kind==="TEE") sym=`<rect x="${n.x-9}" y="${n.y-9}" width="18" height="18" fill="var(--bev)"/>`;
-    if(e.kind==="DIRCHANGE"){
-      sym=`<circle cx="${n.x-6}" cy="${n.y}" r="7" fill="var(--nuv)"/><circle cx="${n.x+6}" cy="${n.y}" r="7" fill="var(--nuv)"/>`;
-      if(st.wear) sym+=`<rect x="${n.x-26}" y="${n.y-5}" width="8" height="10" fill="var(--steel)"/><rect x="${n.x+18}" y="${n.y-5}" width="8" height="10" fill="var(--steel)"/>`;
-    }
-    if(e.kind==="EXPANDER") sym=`<polygon points="${n.x-12},${n.y-6} ${n.x+12},${n.y-11} ${n.x+12},${n.y+11} ${n.x-12},${n.y+6}" fill="var(--bev)"/>`;
-    if(e.kind==="LATERAL"){
-      const bx=n.x+60, by=n.y+48;
-      sym=`<line x1="${n.x}" y1="${n.y}" x2="${n.x+46}" y2="${n.y}" stroke="var(--pipe)" stroke-width="6"/>`
-         +`<line x1="${n.x}" y1="${n.y}" x2="${bx}" y2="${by}" stroke="var(--pipe)" stroke-width="5"/>`
-         +`<circle cx="${n.x}" cy="${n.y}" r="8" fill="var(--bev)"/>`
-         +`<rect x="${bx-8}" y="${by-8}" width="16" height="16" fill="var(--kgv)"/>`
-         +`<text class="lbl2" x="${n.x+52}" y="${n.y+4}">A</text><text class="lbl2" x="${bx+12}" y="${by-8}">B + KGV</text>`;
-    }
-    const lab = e.kind==="PIPE" ? "" : `${NAME[e.kind]}`;
-    const sz = e.size_to ? `${e.size}×${e.size_to}` : `${e.size}`;
-    out += `<g class="node${sel?" sel":""}" tabindex="0" role="button" data-seq="${e.seq}" aria-label="${NAME[e.kind]} ${e.seq}">
-      <rect class="halo" x="${n.x-34}" y="${n.y-32}" width="68" height="64" rx="6"/>${sym}
-      <text class="lbl" x="${n.x}" y="${n.y+(e.kind==="LATERAL"?-16:32)}" text-anchor="middle">${e.seq}. ${lab}</text>
-      <text class="lbl2" x="${n.x}" y="${n.y+(e.kind==="LATERAL"?-4:45)}" text-anchor="middle">${sz} mm</text></g>`;
-  });
-  // pipe segment labels
-  x=70;y=235;h="E";
-  els.forEach((e,i)=>{
-    const nx=els[i+1]; const x1=x,y1=y;
-    if(e.kind==="PIPE"){ h=e.ori==="V"?"N":"E"; adv(e.length*PX);
-      const mx=(x1+x)/2,my=(y1+y)/2;
-      out+= h==="N" ? `<text class="lbl2" x="${mx+12}" y="${my+4}">${e.length} m riser</text>`
-                    : `<text class="lbl2" x="${mx}" y="${my-12}" text-anchor="middle">${e.length} m</text>`; }
-    else if(e.kind==="DIRCHANGE"){ if(nx&&nx.kind==="PIPE") h=nx.ori==="V"?"N":"E"; adv(GAP*.6); }
-    else if(e.kind==="TEE"||e.kind==="EXPANDER"||e.kind==="VALVE"){ adv(GAP); }
-  });
-  svg.innerHTML = out;
-  svg.querySelectorAll(".node").forEach(g=>{
-    const go=()=>pick(+g.dataset.seq);
-    g.addEventListener("click",go);
-    g.addEventListener("keydown",ev=>{ if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();go();} });
-  });
-}
-
-function fits(){
-  const s=cur(), mx=Math.max(...s.fittings.map(f=>f.qty),1);
-  $("fSub").textContent = D.moc[st.moc];
-  $("fit").innerHTML = `<tr><th>Item</th><th>Size NB</th><th class="r">Qty</th><th>Length</th></tr>` +
-   s.fittings.map(f=>{
-    const nm = f.item==="Pipe" ? `Pipe (${f.ori==="V"?"riser":"horizontal"})` : f.item;
-    return `<tr><td>${nm}</td><td class="num">${f.size}</td>
-      <td class="r"><div class="qbar" style="justify-content:flex-end"><i style="width:${Math.round(f.qty/mx*60)}px"></i><span class="num">${f.qty}</span></div></td>
-      <td class="num">${f.length?fmt(f.length)+" m":"–"}</td></tr>`;
-  }).join("");
-}
-
-function joints(){
-  const s=cur(), mx=Math.max(...s.conn.map(c=>c.qty),1);
-  $("jSub").textContent = s.conn.reduce((a,c)=>a+c.qty,0)+" joints";
-  $("joints").innerHTML = s.conn.map(c=>{
-    const ends = c.joint.split(/[-\/ ]+/).filter(Boolean);
-    const n=ends.length, stops = ends.map((p,i)=>`${COL[p]||"var(--muted)"} ${i*100/n}% ${(i+1)*100/n}%`).join(",");
-    return `<div class="jr"><div>${c.joint}<div class="s">${c.size} mm</div></div>
-      <div class="bar" style="width:${Math.max(8,c.qty/mx*100)}%;background:linear-gradient(90deg,${stops})"></div>
-      <div class="num" style="text-align:right">${c.qty}</div></div>`;
-  }).join("");
-}
-
-function detail(){
-  const s=cur(); let rows=s.detail;
-  if(st.sel!==null) rows=rows.filter(d=>d.seq===st.sel);
-  $("clr").hidden = st.sel===null;
-  $("dSub").textContent = st.sel===null ? `${rows.length} joints, all elements` : `${rows.length} joints, element ${st.sel}`;
-  const pill = j=>j.split(/[-\/ ]+/).filter(Boolean).map(p=>`<span class="pill" style="background:${COL[p]||"var(--muted)"};${p==="Nuv"?"color:#14283a":""}">${p}</span>`).join("");
-  $("det").innerHTML = `<tr><th>#</th><th>Element</th><th>Size</th><th>Location</th><th>Joint</th></tr>` +
-    rows.map(d=>`<tr><td class="num">${d.seq}</td><td>${d.el.charAt(0)+d.el.slice(1).toLowerCase()}</td><td class="num">${d.size}</td><td>${d.loc}</td><td>${pill(d.joint)}</td></tr>`).join("");
-}
-
-function pick(seq){ st.sel = st.sel===seq ? null : seq; route(); detail(); }
-
-function renum(){ D.route.forEach((e,i)=>e.seq=i+1); }
-function editor(){
-  $("rows").innerHTML = D.route.map((e,i)=>`<tr data-i="${i}"><td class="num">${i+1}</td>
-    <td><select data-f="kind">${KINDS.map(k=>`<option${k===e.kind?" selected":""}>${k}</option>`).join("")}</select></td>
-    <td><input type="number" min="0" step="any" data-f="size" value="${e.size||""}"></td>
-    <td><input type="number" min="0" step="any" data-f="size_to" value="${e.size_to||""}"></td>
-    <td><input type="number" min="0" step="any" data-f="length" value="${e.length||""}"></td>
-    <td><select data-f="ori"><option${e.ori!=="V"?" selected":""}>H</option><option${e.ori==="V"?" selected":""}>V</option></select></td>
-    <td><input type="number" min="1" step="1" data-f="vessels" value="${e.kind==="TEE"?(e.vessels||1):""}"></td>
-    <td><input type="text" data-f="note" value="${esc(e.note)}"></td>
-    <td><button class="linkbtn" data-del="${i}">Remove</button></td></tr>`).join("");
-}
-$("rows").addEventListener("change", ev=>{
-  const tr = ev.target.closest("tr"); if(!tr) return;
-  const e = D.route[+tr.dataset.i], f = ev.target.dataset.f; if(!e||!f) return;
-  const v = ev.target.value;
-  if(f==="kind"||f==="ori"||f==="note") e[f]=v;
-  else if(f==="vessels") e[f]=Math.max(1,parseInt(v)||1);
-  else e[f]=parseFloat(v)||0;
-  st.sel=null; renum(); if(f==="kind") editor(); all();
-});
-$("rows").addEventListener("click", ev=>{
-  const b = ev.target.closest("[data-del]"); if(!b) return;
-  D.route.splice(+b.dataset.del,1); st.sel=null; renum(); editor(); all();
-});
-$("bAdd").onclick=()=>{
-  const last = D.route[D.route.length-1];
-  D.route.push({seq:0,kind:"PIPE",size:last?last.size:300,size_to:0,length:0,ori:"H",vessels:1,note:""});
-  renum(); editor(); all();
-};
-$("bReset").onclick=()=>{ D.route = JSON.parse(JSON.stringify(SAMPLE)); st.sel=null; renum(); editor(); all(); };
-
-function parseCSV(text){
-  const rows=[]; let row=[], cell="", q=false;
-  for(let i=0;i<text.length;i++){
-    const c=text[i];
-    if(q){ if(c==='"'){ if(text[i+1]==='"'){cell+='"';i++;} else q=false; } else cell+=c; }
-    else if(c==='"') q=true;
-    else if(c===","||c===";"||c==="\t"){ row.push(cell); cell=""; }
-    else if(c==="\n"||c==="\r"){ if(c==="\r"&&text[i+1]==="\n") i++; row.push(cell); rows.push(row); row=[]; cell=""; }
-    else cell+=c;
-  }
-  if(cell!==""||row.length){ row.push(cell); rows.push(row); }
-  return rows.filter(r=>r.some(x=>x.trim()!==""));
-}
-function loadCSV(text){
-  const rows = parseCSV(text.replace(/^\uFEFF/,"")); if(rows.length<2) throw new Error("No data rows found");
-  const head = rows[0].map(h=>h.trim().toLowerCase().replace(/\s+/g,"_"));
-  const col = (...n)=>{ for(const k of n){ const i=head.indexOf(k); if(i>=0) return i; } return -1; };
-  const ci = {kind:col("kind","type","item"), size:col("size","nb","dn"), to:col("size_to","to_size"),
-              len:col("length_m","length"), ori:col("orientation","orient"), ves:col("vessels"), note:col("note","notes")};
-  if(ci.kind<0) throw new Error("Need a column named kind, type or item");
-  const out=[];
-  rows.slice(1).forEach(r=>{
-    const raw=(r[ci.kind]||"").toUpperCase().trim(); const hit=KW.find(([w])=>raw.includes(w)); if(!hit) return;
-    const g=i=>i>=0?(r[i]||"").trim():"";
-    out.push({seq:0,kind:hit[1],size:parseFloat(g(ci.size))||0,size_to:parseFloat(g(ci.to))||0,length:parseFloat(g(ci.len))||0,
-      ori:g(ci.ori).toUpperCase().startsWith("V")?"V":"H",vessels:Math.max(1,parseInt(g(ci.ves))||1),note:g(ci.note)});
-  });
-  if(!out.length) throw new Error("No recognisable elements (TEE, PIPE, DIRCHANGE, EXPANDER, LATERAL, VALVE)");
-  D.route=out; st.sel=null; renum(); editor(); all();
-}
-$("bLoad").onclick=()=>$("csvIn").click();
-$("csvIn").onchange=ev=>{
-  const f=ev.target.files[0]; if(!f) return;
-  const rd=new FileReader();
-  rd.onload=()=>{ try{ loadCSV(String(rd.result)); }catch(x){ alert("Could not read CSV: "+x.message); } ev.target.value=""; };
-  rd.readAsText(f);
-};
-
-$("bDl").onclick=()=>{
-  const s=cur(), q=v=>'"'+String(v).replace(/"/g,'""')+'"';
-  let c="Item,Orient,Size NB,Qty,Length m\n"+s.fittings.map(f=>[f.item,f.ori,f.size,f.qty,f.length].map(q).join(",")).join("\n");
-  c+="\n\nJoint,Size NB,Qty\n"+s.conn.map(x=>[x.joint,x.size,x.qty].map(q).join(",")).join("\n");
-  c+="\n\nSeq,Element,Size,Location,Joint\n"+s.detail.map(d=>[d.seq,d.el,d.size,d.loc,d.joint].map(q).join(",")).join("\n");
-  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([c],{type:"text/csv"}));
-  a.download=(D.name||"piping")+"_BOM_"+st.moc+".csv"; document.body.appendChild(a); a.click(); a.remove();
-};
-
-function settings(){
-  $("sName").value=D.name||""; $("sCI").value=D.std.CI; $("sIS").value=D.std.IS; $("sEJ").value=D.ej||0;
-}
-$("sName").onchange=e=>{D.name=e.target.value; all();};
-$("sCI").onchange=e=>{D.std.CI=parseFloat(e.target.value)||0; all();};
-$("sIS").onchange=e=>{D.std.IS=parseFloat(e.target.value)||0; all();};
-$("sEJ").onchange=e=>{D.ej=parseFloat(e.target.value)||0; all();};
-
-function foot(){
-  $("ft").textContent = "Standard pipe length: CI "+D.std.CI+" m, IS "+D.std.IS+" m. Expansion joint spacing (IS): "+(D.ej>0 ? D.ej+" m" : "not set")+". Works offline in any browser; nothing is uploaded.";
-}
-function warns(){
-  const w=cur().warn; $("warn").hidden=!w.length; $("warn").textContent=w.join("  ");
-}
-function all(){ renum(); $("pn").textContent=D.name; $("mocTxt").textContent=D.moc[st.moc]; kpis(); route(); fits(); joints(); detail(); warns(); foot(); }
-
-$("dt").textContent = D.date;
-$("bCI").onclick=()=>{st.moc="CI";$("bCI").setAttribute("aria-pressed","true");$("bIS").setAttribute("aria-pressed","false");all();};
-$("bIS").onclick=()=>{st.moc="IS";$("bIS").setAttribute("aria-pressed","true");$("bCI").setAttribute("aria-pressed","false");all();};
-$("wear").onchange=e=>{st.wear=e.target.checked;all();};
-$("clr").onclick=()=>{st.sel=null;route();detail();};
-$("wear").checked = D.wear!==false; st.wear = $("wear").checked;
-settings(); editor(); all();
-</script>
-</body>
-</html>
-"""
-
 
 def _scenario(p, moc, wear):
     q = replace(p, moc=moc, wear_piece=wear)
@@ -1128,17 +610,6 @@ def build_data(p):
     return dict(name=p.name, route=route, scen=sc,
                 std=dict(CI=p.std_len_ci, IS=p.std_len_is), ej=p.exp_joint_spacing,
                 moc=MOC_TEXT, date=datetime.date.today().strftime("%d %b %Y"))
-
-
-def export_dashboard(p, path):
-    d = build_data(p);
-    d.pop("scen")  # dashboard recalculates in the browser
-    d["wear"] = p.wear_piece
-    data = json.dumps(d).replace("</", "<\\/")
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(DASH_TEMPLATE.replace("/*DATA*/null", data).replace(
-            "<title>Piping BOM dashboard</title>", f"<title>Piping BOM - {p.name}</title>"))
-    return []
 
 
 def export_xlsx(p, path, extra=None):
@@ -1640,19 +1111,19 @@ def export_csv(p, path):
 
 
 def export_bom(p, path):
-    """Export by file extension: .xlsx .pdf .html .csv"""
+    """Export by file extension: .xlsx .pdf .csv"""
     ext = os.path.splitext(path)[1].lower()
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    fn = {".xlsx": export_xlsx, ".pdf": export_pdf, ".html": export_dashboard, ".csv": export_csv}.get(ext)
+    fn = {".xlsx": export_xlsx, ".pdf": export_pdf, ".csv": export_csv}.get(ext)
     if not fn:
-        raise ValueError("Use .xlsx, .pdf, .html or .csv")
+        raise ValueError("Use .xlsx, .pdf or .csv")
     return fn(p, path)
 
 
 def export_all(p, base):
-    """base = path without extension -> base.xlsx, base.pdf, base_dashboard.html"""
+    """base = path without extension -> base.xlsx, base.pdf"""
     base = os.path.splitext(base)[0]
-    paths = [base + ".xlsx", base + ".pdf", base + "_dashboard.html"]
+    paths = [base + ".xlsx", base + ".pdf"]
     warns = []
     for pth in paths:
         warns += export_bom(p, pth)
@@ -2071,7 +1542,7 @@ def fill_template(data, sheet, header_row, mapping, lines, meta, clear_old=True)
 
 # --------------------------------------------------------------------------
 # 7. STREAMLIT WEB APP     run:  streamlit run app.py
-#    Page order:  1 Upload and extract  ->  2 Dashboard (auto-filled)  ->  3 Pipe diagram  ->  4 Output (PDF / Excel)
+#    Page order:  1 Upload and extract  ->  2 Pipe diagram  ->  3 Output (PDF / Excel)
 # --------------------------------------------------------------------------
 import tempfile
 import html as _html
@@ -4151,7 +3622,7 @@ with st.sidebar:
                   "joints are selected. Min. spacing: one joint per N metres of pipe.")
     if S["ej_mode"] == "THERMAL":
         st.number_input("Operating temperature (deg F)", min_value=-20.0, max_value=800.0, step=5.0, key="temp_f",
-                        help="Default for every run. You can set a different temperature per run in the Dashboard tab.")
+                        help="Default for every run. You can set a different temperature per run in the Output tab.")
         st.radio("Table lookup", ["NEXT", "INTERP"], key="ej_lookup",
                  format_func=lambda
                      k: "Next higher table row (conservative)" if k == "NEXT" else "Interpolate between rows")
@@ -4286,7 +3757,7 @@ def upload_form():
             S["pending"] = dict(members_state(new.reindex(columns=MEMBER_COLS).head(MAXM), g),
                                 up_msg=f"Filled {_n} member(s) into " + (
                                     "the conveying line" if S["system"] != "DEPAC" else tgt)
-                                       + ": members 1 to " + str(_n) + ". Check them below and in the Dashboard.")
+                                       + ": members 1 to " + str(_n) + ". Check them below.")
             st.rerun()
 
 
@@ -4365,7 +3836,7 @@ _components_tabs()
 hdr = st.container()  # page heading + project strip, filled further down, shown above the tabs
 if PRESSURE_UI:
     # Pressure system: its own, simple window. One conveying line (members 1, 2, 3 ...) times the number of lines.
-    t1, t2, t4 = st.tabs(["1  Pressure conveying line", "2  Dashboard", "3  Output: PDF and Excel"])
+    t1, t4 = st.tabs(["1  Pressure conveying line", "2  Output: PDF and Excel"])
     with t1:
         st.subheader("Pressure system: conveying line")
         st.info(
@@ -4394,9 +3865,9 @@ if PRESSURE_UI:
     _ea, _wa = members_to_elements(S["members"], vessels=int(S["vessels"]), run="A", vessel_size=float(S["ves_out"]))
     _eb, _wb = [], []
 else:
-    tb, t1, t1b, t2, t4 = st.tabs(
-        ["1  Branch lines", "2  Conveying pipe run A", "3  Conveying pipe run B", "4  Dashboard",
-         "5  Output: PDF and Excel"])
+    tb, t1, t1b, t4 = st.tabs(
+        ["1  Branch lines", "2  Conveying pipe run A", "3  Conveying pipe run B",
+         "4  Output: PDF and Excel"])
     with tb:
         st.subheader("Branch lines")
         st.info(
@@ -4432,11 +3903,11 @@ if not PRESSURE_UI:
 edited = els_to_df(top_els)
 edited.insert(list(edited.columns).index("length_m"), "length_mm", (edited["length_m"] * 1000.0).round(2))
 
-with t2:
+with t1:
     top = st.container()
 
 ej_runs = None
-with t2:
+with t4:
     if S["ej_mode"] == "THERMAL":
         st.subheader("Expansion joints (from temperature)")
         st.caption("One row per straight run of pipe (same size, no direction change, expander or fitting in between). "
@@ -4528,61 +3999,6 @@ with top:
         st.warning(w)
     for w in warns:
         st.warning(w)
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Pipe run", f"{run_m:g} m")
-    c2.metric("Pipe lengths", sum(f[3] for f in fittings if f[0].startswith("Pipe")))
-    c3.metric("Fittings (excl. pipe)", sum(f[3] for f in fittings if not f[0].startswith("Pipe")))
-    c4.metric("Joints", sum(c[2] for c in summ))
-st.divider()
-with t2:
-    if proj.ej_mode == "THERMAL":
-        st.subheader("Expansion joint selection")
-        _ej = ej_rows(proj)
-        if _ej:
-            _edf = pd.DataFrame(
-                [{"Run": r["run"], "Size NB": r["size"], "Location": r["location"], "Material": r["material"],
-                  "Temp (F)": r["temp_f"], "Run (ft)": round(r["length_ft"], 2),
-                  "Ex / 100 ft (mm)": round(r["rate"], 1), "Total expansion (mm)": round(r["total_mm"], 2),
-                  'Short stroke 2.5"': r["ss"], 'Long stroke 4.5"': r["ls"]} for r in _ej])
-            st.dataframe(_edf, hide_index=True, use_container_width=True)
-            e1, e2, e3 = st.columns(3)
-            e1.metric("Total run", f"{sum(r['length_ft'] for r in _ej):,.1f} ft")
-            e2.metric('Short stroke joints (2.5")', sum(r["ss"] for r in _ej))
-            e3.metric('Long stroke joints (4.5")', sum(r["ls"] for r in _ej))
-            st.caption(
-                f"Total expansion under {proj.ej_trigger_mm:g} mm: no joint. Up to {proj.ej_ss_max_mm:g} mm: 1 short stroke. "
-                f"Up to {proj.ej_ls_max_mm:g} mm: 1 long stroke. Above that: long joints plus a short or long joint for the "
-                "remainder (110 mm = 1 long + 1 short). Rates are the printed table values, in mm per 100 ft.")
-        else:
-            st.info("No pipe runs yet.")
-    left, right = st.columns([1.15, 1])
-    with left:
-        st.subheader("Fittings and pipe")
-        st.dataframe(pd.DataFrame(fittings, columns=["Item", "Size NB", "MOC", "Qty", "Length (m)"])
-                     .drop(columns=["MOC"]), hide_index=True)
-    with right:
-        st.subheader("Connections (joints)")
-        if summ:
-            st.dataframe(pd.DataFrame(summ, columns=["Joint", "Size NB", "Qty"]), hide_index=True)
-    with st.expander("Joint detail (where each joint is)"):
-        st.dataframe(pd.DataFrame(detail, columns=["#", "Element", "Size", "Location", "Joint"]), hide_index=True)
-    with st.expander("Interactive dashboard view (same data)"):
-        if proj.system == "DEPAC":
-            st.info(
-                "The interactive HTML dashboard uses the Pressure system rules only. For DEPAC use the tables above, the PDF and the Excel.")
-        else:
-            if proj.ej_mode == "THERMAL":
-                st.caption(
-                    "This interactive view uses the minimum-spacing rule for expansion joints. The temperature-based "
-                    "joints are in the tables, the PDF and the Excel.")
-            try:
-                import streamlit.components.v1 as components
-
-                components.html(make_bytes(export_dashboard, ".html", proj).decode("utf-8"), height=1500,
-                                scrolling=True)
-            except Exception as ex:
-                st.info(f"Embedded dashboard unavailable ({ex}).")
-
 # ====================================================================
 # 4. OUTPUT : PDF and Excel
 # ====================================================================
@@ -4659,15 +4075,4 @@ with t4:
             except Exception as ex:
                 st.error(f"Could not use this template: {ex}")
     st.divider()
-    cA, cB = st.columns(2)
-    with cA:
-        if proj.system == "DEPAC":
-            st.caption("Standalone HTML dashboard: Pressure system only.")
-        else:
-            try:
-                st.download_button("Standalone web dashboard (.html)", data=make_bytes(export_dashboard, ".html", proj),
-                                   file_name=f"{base}_dashboard.html", mime="text/html")
-            except Exception as ex:
-                st.error(f"Dashboard: {ex}")
-    with cB:
-        st.download_button("CSV", data=make_bytes(export_csv, ".csv", proj), file_name=f"{base}.csv", mime="text/csv")
+    st.download_button("CSV", data=make_bytes(export_csv, ".csv", proj), file_name=f"{base}.csv", mime="text/csv")

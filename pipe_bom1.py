@@ -3282,6 +3282,25 @@ div[data-baseweb="select"]>div{min-height:34px;font-size:15px;border-radius:2px}
 [data-testid="stAlert"]{padding:.4rem .7rem;border-radius:2px;font-size:14.5px}
 [data-testid="stFileUploaderDropzone"]{padding:.4rem .6rem;background:#eaf2fa;border:1px dashed #0b5aa6;border-radius:2px}
 [data-testid="stFileUploaderDropzone"] small{display:none}
+/* ---- readable in dark mode too: force a light, high-contrast UI ---- */
+:root,.stApp,[data-testid="stAppViewContainer"],[data-testid="stSidebar"]{color-scheme:light !important}
+.stApp,.stApp p,.stApp label,.stApp li,.stApp [data-testid="stMarkdownContainer"],[data-testid="stSidebar"] *{color:#10304f}
+.ptitle,.brand,.phead,.phead *,.ptab,.ptab *,[data-testid="stExpander"] summary,[data-testid="stExpander"] summary *,.stButton>button,.stDownloadButton>button,.topbar{color:#fff !important}
+input,textarea,[data-baseweb="input"] input{color:#10304f !important;-webkit-text-fill-color:#10304f !important;background:#fff !important;caret-color:#10304f}
+input::placeholder,textarea::placeholder{color:#6b86a3 !important;-webkit-text-fill-color:#6b86a3 !important;opacity:1}
+[data-testid="stNumberInput"] div[data-baseweb="input"],[data-testid="stTextInput"] div[data-baseweb="input"]{background:#fff !important;border:1px solid #8db2d6 !important}
+[data-testid="stNumberInput"] button{background:linear-gradient(#fff,#d6e4f3) !important;border:1px solid #8db2d6 !important}
+[data-testid="stNumberInput"] button,[data-testid="stNumberInput"] button svg{color:#10304f !important;fill:#10304f !important}
+div[data-baseweb="select"]>div,div[data-baseweb="select"] div{background-color:#fff !important;color:#10304f !important;-webkit-text-fill-color:#10304f !important}
+div[data-baseweb="select"] svg{fill:#10304f !important;color:#10304f !important}
+div[data-baseweb="popover"] ul,div[data-baseweb="popover"] li,div[data-baseweb="menu"],div[data-baseweb="menu"] li{background:#fff !important;color:#10304f !important}
+div[data-baseweb="popover"] li:hover,div[data-baseweb="menu"] li:hover{background:#d3e3f3 !important}
+[data-testid="stCheckbox"] label>span:first-child{background:#fff !important;border:2px solid #0b6cb0 !important;border-radius:3px}
+[data-testid="stCheckbox"] label:has(input:checked)>span:first-child{background:#0b6cb0 !important}
+[data-testid="stCheckbox"] label:has(input:checked)>span:first-child svg{fill:#fff !important;color:#fff !important}
+[data-testid="stMetricValue"],[data-testid="stMetricLabel"],[data-testid="stMetricLabel"] p{color:#10304f !important}
+[data-testid="stAlert"] *{color:#10304f !important}
+[data-testid="stFileUploaderDropzone"] *{color:#10304f !important}
 </style>""", unsafe_allow_html=True)
 
 
